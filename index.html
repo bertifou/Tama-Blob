@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14101f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tama-Blob</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{
+    --shell-hi:#8b6bd9;
+    --shell-mid:#4a2f8f;
+    --shell-lo:#28185a;
+    --bezel:#1b1233;
+    --lcd:#a7b085;
+    --lcd-dim:#9ba37b;
+    --ink:#222c17;
+    --btn:#f2b544;
+    --btn-lo:#b97d1c;
+    --room:#14101f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(120% 80% at 50% 8%, #2b1f4d 0%, var(--room) 62%);
+    color:#cbb6ff;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;padding:16px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    overscroll-behavior:none;
+  }
+
+  .device{
+    position:relative;
+    width:min(88vw,360px);
+    padding:20px 18px 22px;
+    background:linear-gradient(158deg,var(--shell-hi) 0%,var(--shell-mid) 42%,var(--shell-lo) 100%);
+    border-radius:46% 46% 43% 43% / 34% 34% 50% 50%;
+    box-shadow:
+      inset 0 3px 0 rgba(255,255,255,.35),
+      inset 0 -10px 22px rgba(0,0,0,.45),
+      0 24px 50px rgba(0,0,0,.55);
+  }
+  .device::before{
+    content:"";position:absolute;inset:8px 10px auto 10px;height:34%;
+    border-radius:50% 50% 40% 40% / 60% 60% 40% 40%;
+    background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0));
+    pointer-events:none;
+  }
+
+  .iconbar{
+    position:relative;
+    display:grid;grid-template-columns:repeat(5,1fr);
+    gap:4px;margin-bottom:10px;
+  }
+  .icon{
+    appearance:none;border:0;background:transparent;padding:5px 0 2px;
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    cursor:pointer;border-radius:8px;
+  }
+  .icon canvas{width:22px;height:22px;image-rendering:pixelated;opacity:.42;transition:opacity .12s}
+  .icon .pip{width:5px;height:5px;border-radius:50%;background:rgba(0,0,0,.32)}
+  .icon[aria-selected="true"] canvas{opacity:1}
+  .icon[aria-selected="true"] .pip{background:#ffe9a8;box-shadow:0 0 6px #ffcf5e}
+  .icon:focus-visible{outline:2px solid #ffe9a8;outline-offset:1px}
+
+  .bezel{
+    position:relative;
+    background:linear-gradient(180deg,#150e2a,#241944);
+    border-radius:14px;padding:10px;
+    box-shadow:inset 0 3px 8px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.18);
+  }
+  #lcd{
+    display:block;width:100%;height:auto;
+    image-rendering:pixelated;
+    background:var(--lcd);
+    border-radius:3px;
+  }
+  .brand{
+    position:absolute;right:12px;bottom:-2px;
+    font-size:8px;letter-spacing:.32em;text-transform:uppercase;
+    color:rgba(255,255,255,.32);pointer-events:none;
+  }
+
+  .pad{display:flex;justify-content:center;gap:26px;margin-top:16px}
+  .key{
+    appearance:none;border:0;width:46px;height:46px;border-radius:50%;
+    background:radial-gradient(circle at 34% 28%,#ffd881,var(--btn) 45%,var(--btn-lo));
+    box-shadow:0 4px 0 #7d5210,inset 0 2px 2px rgba(255,255,255,.5);
+    color:#4a2f05;font-size:15px;font-weight:700;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .06s,box-shadow .06s;
+  }
+  .key:active{transform:translateY(3px);box-shadow:0 1px 0 #7d5210,inset 0 2px 2px rgba(255,255,255,.4)}
+  .key:focus-visible{outline:2px solid #ffe9a8;outline-offset:3px}
+  .key small{display:block;font-size:8px;font-weight:600;opacity:.75}
+
+  .legend{
+    font-size:11px;line-height:1.5;text-align:center;max-width:340px;
+    color:rgba(203,182,255,.62);
+  }
+  .legend b{color:rgba(255,233,168,.85);font-weight:600}
+
+  /* Outil de test — supprimable */
+  .dev{display:flex;align-items:center;gap:7px;font-size:11px;color:rgba(203,182,255,.4)}
+  .dev input{accent-color:#f2b544}
+
+  @media (prefers-reduced-motion:reduce){
+    .key{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="iconbar" id="iconbar"></div>
+  <div class="bezel">
+    <canvas id="lcd" width="400" height="300" aria-label="Écran du Tama-Blob" role="img"></canvas>
+    <span class="brand">Tama·Blob</span>
+  </div>
+  <div class="pad">
+    <button class="key" id="kA" title="Sélectionner l'icône suivante">▶<small>A</small></button>
+    <button class="key" id="kB" title="Valider">●<small>B</small></button>
+    <button class="key" id="kC" title="Retour">✕<small>C</small></button>
+  </div>
+</div>
+
+<p class="legend"><b>A</b> change d'icône · <b>B</b> valide · <b>C</b> revient en arrière. Tu peux aussi toucher les icônes directement. Le blob continue de vieillir quand tu fermes l'app.</p>
+
+<label class="dev"><input type="checkbox" id="fast"> Accélérer le temps ×120 (test)</label>
+
+<script>
+"use strict";
+
+/* ═══════════════ Réglages du jeu ═══════════════ */
+const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+
+const CFG = {
+  fullnessDrainTime: 8 * HOUR,   // 100 → 0
+  happyDrainTime:   10 * HOUR,
+  poopEvery:       3.5 * HOUR,
+  maxPoops: 4,
+  careCheckEvery:  30 * MIN,
+  deathNeglect: 40,              // ≈ 20 h d'abandon total
+  oldAge: 21 * DAY,
+  sleepFrom: 21, sleepTo: 8,     // heures locales
+  hatchAt:  3 * MIN,
+  stages: [                      // âge minimum → stade
+    { at: 0,        id:'egg',   nom:'OEUF'   },
+    { at: 3*MIN,    id:'baby',  nom:'BEBE'   },
+    { at: 6*HOUR,   id:'child', nom:'ENFANT' },
+    { at: 24*HOUR,  id:'teen',  nom:'ADO'    },
+    { at: 72*HOUR,  id:'adult', nom:'ADULTE' },
+    { at: 336*HOUR, id:'elder', nom:'ANCIEN' },
+  ],
+  maxOffline: 14 * DAY,
+  poopSlots: [1, 7, 28, 34],
+};
+
+let TIME_SCALE = 1; // l'outil de test le passe à 120
+
+/* ═══════════════ Police bitmap 3×5 ═══════════════ */
+const FONT = {
+  'A':'.#.,#.#,###,#.#,#.#', 'B':'##.,#.#,##.,#.#,##.', 'C':'.##,#..,#..,#..,.##',
+  'D':'##.,#.#,#.#,#.#,##.', 'E':'###,#..,##.,#..,###', 'F':'###,#..,##.,#..,#..',
+  'G':'.##,#..,#.#,#.#,.##', 'H':'#.#,#.#,###,#.#,#.#', 'I':'###,.#.,.#.,.#.,###',
+  'J':'..#,..#,..#,#.#,.#.', 'K':'#.#,#.#,##.,#.#,#.#', 'L':'#..,#..,#..,#..,###',
+  'M':'#.#,###,###,#.#,#.#', 'N':'#.#,##.,###,.##,#.#', 'O':'.#.,#.#,#.#,#.#,.#.',
+  'P':'##.,#.#,##.,#..,#..', 'Q':'.#.,#.#,#.#,##.,.##', 'R':'##.,#.#,##.,#.#,#.#',
+  'S':'.##,#..,.#.,..#,##.', 'T':'###,.#.,.#.,.#.,.#.', 'U':'#.#,#.#,#.#,#.#,###',
+  'V':'#.#,#.#,#.#,#.#,.#.', 'W':'#.#,#.#,###,###,#.#', 'X':'#.#,#.#,.#.,#.#,#.#',
+  'Y':'#.#,#.#,.#.,.#.,.#.', 'Z':'###,..#,.#.,#..,###',
+  '0':'.#.,#.#,#.#,#.#,.#.', '1':'.#.,##.,.#.,.#.,###', '2':'##.,..#,.#.,#..,###',
+  '3':'##.,..#,.#.,..#,##.', '4':'#.#,#.#,###,..#,..#', '5':'###,#..,##.,..#,##.',
+  '6':'.##,#..,##.,#.#,.#.', '7':'###,..#,.#.,.#.,.#.', '8':'.#.,#.#,.#.,#.#,.#.',
+  '9':'.#.,#.#,.##,..#,##.',
+  ' ':'...,...,...,...,...', ':':'...,.#.,...,.#.,...', '!':'.#.,.#.,.#.,...,.#.',
+  '?':'##.,..#,.#.,...,.#.', '-':'...,...,###,...,...', '.':'...,...,...,...,.#.',
+  '%':'#.#,..#,.#.,#..,#.#', '/':'..#,..#,.#.,#..,#..', '+':'...,.#.,###,.#.,...',
+  '=':'...,###,...,###,...', '<':'..#,.#.,#..,.#.,..#', '>':'#..,.#.,..#,.#.,#..',
+};
+
+/* ═══════════════ Sprites ═══════════════ */
+const S = (rows) => rows;
+
+const BODIES = {
+  egg: { art:S([
+    '...####...','..######..','.########.','.########.','##########','##########',
+    '##########','##########','.########.','.########.','..######..','...####...']),
+    eyes:null, mouth:null },
+  baby: { art:S([
+    '..####..','.######.','########','########','.######.','..####..']),
+    eyes:[[2,2],[5,2]], mouth:[3,4,2] },
+  child: { art:S([
+    '.#......#.','.##....##.','..######..','.########.','##########','##########',
+    '##########','.########.','..######..','.##....##.']),
+    eyes:[[3,4],[6,4]], mouth:[4,6,2] },
+  teen: { art:S([
+    '..#......#..','..##....##..','...######...','..########..','.##########.','############',
+    '############','############','.##########.','..########..','...######...','..##....##..']),
+    eyes:[[3,5],[8,5]], mouth:[5,8,2] },
+  adultA: { art:S([
+    '....#.#.#.....','....#####.....','...########...','..##########..','.############.','##############',
+    '##############','##############','##############','.############.','..##########..','..##......##..']),
+    eyes:[[4,6],[9,6]], mouth:[6,8,2] },
+  adultB: { art:S([
+    '......##......','......##......','...########...','..##########..','.############.','##############',
+    '##############','##############','##############','.############.','..##########..','..##......##..']),
+    eyes:[[4,6],[9,6]], mouth:[6,8,2] },
+  adultC: { art:S([
+    '.....####.....','...########...','..##########..','.############.','##############','##############',
+    '##############','##############','##############','##############','.############.','..##......##..']),
+    eyes:[[4,5],[9,5]], mouth:[6,8,2] },
+  elder: { art:S([
+    '.....####.....','....######....','...########...','..##########..','.############.','##############',
+    '##############','##############','##############','.####....####.','..##########..','..##......##..']),
+    eyes:[[4,5],[9,5]], mouth:[6,7,2] },
+  grave: { art:S([
+    '..######..','.########.','##########','####..####','####..####','##......##',
+    '####..####','####..####','##########','##########','##########']),
+    eyes:null, mouth:null },
+};
+
+const ITEMS = {
+  poop:  S(['..#..','.###.','#####','#####']),
+  heart: S(['.#.#.','#####','#####','.###.','..#..']),
+  meal:  S(['...#...','..###..','#######','.#####.','..###..']),
+  snack: S(['.#...#.','##.#.##','.#####.','##.#.##','.#...#.']),
+  ball:  S(['.###.','##.##','#####','#####','.###.']),
+  broom: S(['..#..','..#..','..#..','.###.','#####','#.#.#','#.#.#']),
+  bubble:S(['.#.','#.#','.#.']),
+};
+
+const ICONS = {
+  feed:  S(['...#...','..###..','#######','.#####.','..###..','...#...','.......']),
+  play:  S(['..###..','.#####.','##.#.##','#######','##.#.##','.#####.','..###..']),
+  clean: S(['...#...','...#...','...#...','..###..','.#####.','#.#.#.#','#.#.#.#']),
+  light: S(['..###..','.##..#.','##.....','##.....','##.....','.##..#.','..###..']),
+  info:  S(['...#...','.......','..##...','...#...','...#...','...#...','..###..']),
+};
+
+/* ═══════════════ Écran LCD ═══════════════ */
+const W = 40, H = 30, DOT = 10;
+const cv = document.getElementById('lcd');
+const ctx = cv.getContext('2d');
+const buf = new Uint8Array(W * H);
+
+const clear = () => buf.fill(0);
+const dot = (x, y, v = 1) => {
+  x |= 0; y |= 0;
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  buf[y * W + x] = v;
+};
+function blit(art, ox, oy, holes) {
+  for (let r = 0; r < art.length; r++)
+    for (let c = 0; c < art[r].length; c++)
+      if (art[r][c] === '#') dot(ox + c, oy + r, 1);
+      else if (holes) dot(ox + c, oy + r, 0);
+}
+function rect(x, y, w, h, fill) {
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    const edge = r === 0 || c === 0 || r === h - 1 || c === w - 1;
+    if (fill || edge) dot(x + c, y + r, 1);
+  }
+}
+function text(str, x, y) {
+  let cx = x;
+  for (const ch of String(str).toUpperCase()) {
+    const g = FONT[ch] || FONT['?'];
+    const rows = g.split(',');
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++)
+      if (rows[r][c] === '#') dot(cx + c, y + r, 1);
+    cx += 4;
+  }
+  return cx;
+}
+const textW = (s) => String(s).length * 4 - 1;
+const textCenter = (s, y) => text(s, Math.round((W - textW(s)) / 2), y);
+
+function paint() {
+  ctx.fillStyle = '#a7b085';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    ctx.fillStyle = buf[y * W + x] ? '#222c17' : '#9ba37b';
+    ctx.fillRect(x * DOT, y * DOT, DOT - 1, DOT - 1);
+  }
+}
+
+/* ═══════════════ Sauvegarde ═══════════════ */
+const KEY = 'tamablob:v1';
+const Store = {
+  async get(k) {
+    if (window.storage) { try { const r = await window.storage.get(k); return r ? r.value : null; } catch (e) { return null; } }
+    try { return localStorage.getItem(k); } catch (e) { return null; }
+  },
+  async set(k, v) {
+    if (window.storage) { try { await window.storage.set(k, v); return; } catch (e) { /* repli */ } }
+    try { localStorage.setItem(k, v); } catch (e) {}
+  },
+};
+
+/* ═══════════════ État ═══════════════ */
+function freshPet(gen) {
+  return {
+    gen: gen || 1,
+    age: 0,
+    fullness: 100, happy: 100,
+    poops: [], poopTimer: 0,
+    neglect: 0, careTimer: 0,
+    lightsOff: false,
+    form: null,
+    dead: false, deathCause: null,
+    lastSeen: Date.now(),
+  };
+}
+let pet = freshPet(1);
+
+const stageOf = (age) => {
+  let s = CFG.stages[0];
+  for (const st of CFG.stages) if (age >= st.at) s = st;
+  return s;
+};
+const careScore = () => Math.max(0, Math.min(100, Math.round(100 - pet.neglect * 3)));
+const isNight = (d) => { const h = d.getHours(); return h >= CFG.sleepFrom || h < CFG.sleepTo; };
+const asleep = () => isNight(new Date()) && pet.lightsOff;
+
+/* ═══════════════ Simulation ═══════════════ */
+function step(dt, clockAt) {
+  if (pet.dead) return;
+  const wasStage = stageOf(pet.age).id;
+  pet.age += dt;
+
+  if (stageOf(pet.age).id === 'egg') { pet.lastSeen = clockAt; return; }
+
+  const night = isNight(new Date(clockAt));
+  const sleeping = night && pet.lightsOff;
+  const rate = sleeping ? 0.3 : 1;
+
+  pet.fullness -= (dt / CFG.fullnessDrainTime) * 100 * rate;
+  let hRate = rate * (1 + pet.poops.length * 0.18);
+  if (night && !pet.lightsOff) hRate *= 2.2;          // on l'empêche de dormir
+  pet.happy -= (dt / CFG.happyDrainTime) * 100 * hRate;
+  pet.fullness = Math.max(0, Math.min(100, pet.fullness));
+  pet.happy = Math.max(0, Math.min(100, pet.happy));
+
+  if (!sleeping) {
+    pet.poopTimer += dt;
+    while (pet.poopTimer >= CFG.poopEvery) {
+      pet.poopTimer -= CFG.poopEvery;
+      if (pet.poops.length < CFG.maxPoops) pet.poops.push(CFG.poopSlots[pet.poops.length]);
+    }
+  }
+
+  pet.careTimer += dt;
+  while (pet.careTimer >= CFG.careCheckEvery) {
+    pet.careTimer -= CFG.careCheckEvery;
+    const bad = pet.fullness <= 0 || pet.happy <= 0 || pet.poops.length >= CFG.maxPoops;
+    pet.neglect = Math.max(0, pet.neglect + (bad ? 1 : -0.3));
+  }
+
+  const nowStage = stageOf(pet.age).id;
+  if (nowStage === 'adult' && wasStage !== 'adult' && !pet.form) {
+    const c = careScore();
+    pet.form = c >= 80 ? 'A' : c >= 50 ? 'B' : 'C';
+  }
+  if (pet.neglect >= CFG.deathNeglect) { pet.dead = true; pet.deathCause = 'abandon'; }
+  else if (pet.age >= CFG.oldAge) { pet.dead = true; pet.deathCause = 'age'; }
+
+  pet.lastSeen = clockAt;
+}
+
+function catchUp() {
+  const now = Date.now();
+  let elapsed = Math.min(Math.max(0, now - (pet.lastSeen || now)), CFG.maxOffline);
+  const CHUNK = 5 * MIN;
+  let clock = now - elapsed;
+  while (elapsed > 0) {
+    const real = Math.min(CHUNK, elapsed);
+    clock += real;
+    step(real * TIME_SCALE, clock);
+    elapsed -= real;
+    if (pet.dead) break;
+  }
+  pet.lastSeen = now;
+}
+
+/* ═══════════════ Vue ═══════════════ */
+const MENU = [
+  { id:'feed',  icon:ICONS.feed,  label:'MANGER'   },
+  { id:'play',  icon:ICONS.play,  label:'JOUER'    },
+  { id:'clean', icon:ICONS.clean, label:'NETTOYER' },
+  { id:'light', icon:ICONS.light, label:'LUMIERE'  },
+  { id:'info',  icon:ICONS.info,  label:'INFOS'    },
+];
+
+let sel = 0;
+let screen = 'main';      // main | feedmenu | info | reset | dead
+let feedSel = 0;
+let toast = null;         // {txt, until}
+let anim = null;          // {kind, until}
+let blink = 0, bounce = 0;
+
+const say = (txt, ms = 1400) => { toast = { txt, until: performance.now() + ms }; };
+
+function bodyFor() {
+  const st = stageOf(pet.age).id;
+  if (pet.dead) return BODIES.grave;
+  if (st === 'egg') return BODIES.egg;
+  if (st === 'adult' || st === 'elder') {
+    if (st === 'elder') return BODIES.elder;
+    return pet.form === 'A' ? BODIES.adultA : pet.form === 'C' ? BODIES.adultC : BODIES.adultB;
+  }
+  return BODIES[st];
+}
+
+function drawGauges() {
+  const labels = ['F', 'B', 'P'];
+  const clean = 100 - pet.poops.length * (100 / CFG.maxPoops);
+  const vals = [pet.fullness, pet.happy, clean];
+  let x = 0;
+  for (let i = 0; i < 3; i++) {
+    text(labels[i], x, 0);
+    rect(x + 4, 0, 8, 5, false);
+    const seg = Math.round((vals[i] / 100) * 6);
+    for (let s = 0; s < seg; s++) for (let r = 1; r < 4; r++) dot(x + 5 + s, r, 1);
+    x += 14;
+  }
+  for (let c = 0; c < W; c += 2) dot(c, 6, 1);
+}
+
+function drawField() {
+  const st = stageOf(pet.age).id;
+  const body = bodyFor();
+  const bw = body.art[0].length, bh = body.art.length;
+  const ground = 27;
+  const bx = Math.round((W - bw) / 2);
+  const by = ground - bh + 1 + (pet.dead ? 0 : bounce);
+
+  for (let c = 0; c < W; c += 3) dot(c, ground + 1, 1);
+
+  // crottes
+  for (const px of pet.poops) blit(ITEMS.poop, px, ground - 3);
+
+  blit(body.art, bx, by);
+
+  if (!pet.dead && body.eyes) {
+    const sleeping = asleep();
+    for (const [ex, ey] of body.eyes) {
+      dot(bx + ex, by + ey, 0);
+      if (sleeping || blink) { dot(bx + ex - 1, by + ey, 0); dot(bx + ex + 1, by + ey, 0); }
+    }
+    if (body.mouth) {
+      const [mx, my, mw] = body.mouth;
+      const glum = pet.happy < 30 || pet.fullness < 20;
+      for (let i = 0; i < mw; i++) dot(bx + mx + i, by + my, 0);
+      if (glum) { dot(bx + mx - 1, by + my - 1, 0); dot(bx + mx + mw, by + my - 1, 0); }
+      else { dot(bx + mx - 1, by + my - 1, 1); dot(bx + mx + mw, by + my - 1, 1); }
+    }
+    if (sleeping) text('Z', bx + bw + 1, by - 1);
+  }
+
+  if (st === 'egg') {
+    const left = Math.max(0, CFG.hatchAt - pet.age);
+    const mm = Math.floor(left / MIN), ss = Math.ceil((left % MIN) / 1000);
+    textCenter(mm + 'M ' + String(ss).padStart(2, '0') + 'S', 10);
+  }
+
+  if (!pet.dead && st !== 'egg') {
+    const alert = pet.fullness < 20 || pet.happy < 20 || pet.poops.length >= CFG.maxPoops;
+    if (alert && blink) text('!', bx + Math.floor(bw / 2), by - 7);
+  }
+
+  if (anim) {
+    if (anim.kind === 'meal')  blit(ITEMS.meal,  bx - 8, ground - 6);
+    if (anim.kind === 'snack') blit(ITEMS.snack, bx - 8, ground - 6);
+    if (anim.kind === 'play')  { blit(ITEMS.ball, bx + bw + 2, ground - 5 - bounce * 3); blit(ITEMS.heart, bx - 7, by - 2); }
+    if (anim.kind === 'clean') blit(ITEMS.broom, 2 + ((performance.now() / 90) % 30 | 0), ground - 7);
+    if (anim.kind === 'love')  { blit(ITEMS.heart, bx - 7, by); blit(ITEMS.heart, bx + bw + 2, by + 3); }
+  }
+}
+
+function drawFeedMenu() {
+  textCenter('REPAS?', 8);
+  const items = [ITEMS.meal, ITEMS.snack];
+  const xs = [10, 24];
+  for (let i = 0; i < 2; i++) {
+    blit(items[i], xs[i], 16);
+    if (i === feedSel) for (let c = 0; c < 7; c++) dot(xs[i] + c, 23, 1);
+  }
+  textCenter(feedSel === 0 ? 'REPAS' : 'BONBON', 25);
+}
+
+function fmtAge(ms) {
+  const d = Math.floor(ms / DAY), h = Math.floor((ms % DAY) / HOUR), m = Math.floor((ms % HOUR) / MIN);
+  if (d > 0) return d + 'J ' + h + 'H';
+  if (h > 0) return h + 'H ' + m + 'M';
+  return m + 'M';
+}
+
+function drawInfo() {
+  text('AGE:' + fmtAge(pet.age), 1, 7);
+  text('ST:' + stageOf(pet.age).nom, 1, 13);
+  text('SOIN:' + careScore() + '%', 1, 19);
+  text('GEN:' + pet.gen, 1, 25);
+  text('B=RAZ', 21, 25);
+}
+
+function render() {
+  clear();
+  if (pet.dead) { drawDead(); paint(); return; }
+  drawGauges();
+  if (screen === 'main') drawField();
+  else if (screen === 'feedmenu') drawFeedMenu();
+  else if (screen === 'info') drawInfo();
+  else if (screen === 'reset') drawReset();
+  if (toast && performance.now() < toast.until) {
+    for (let c = 0; c < W; c++) for (let r = 21; r < 30; r++) dot(c, r, 0);
+    for (let c = 0; c < W; c += 2) dot(c, 21, 1);
+    textCenter(toast.txt, 24);
+  }
+  paint();
+}
+
+/* ═══════════════ Actions ═══════════════ */
+const hatched = () => stageOf(pet.age).id !== 'egg';
+
+function doAction(id) {
+  if (pet.dead) return;
+  if (!hatched()) { say('PATIENCE'); return; }
+
+  if (id === 'feed') { screen = 'feedmenu'; feedSel = 0; return; }
+
+  if (id === 'play') {
+    if (asleep()) { say('IL DORT'); return; }
+    if (pet.fullness < 10) { say('TROP FAIBLE'); return; }
+    pet.happy = Math.min(100, pet.happy + 20);
+    pet.fullness = Math.max(0, pet.fullness - 8);
+    anim = { kind: 'play', until: performance.now() + 1500 };
+    say('OUAIS!'); save(); return;
+  }
+
+  if (id === 'clean') {
+    if (!pet.poops.length) { say('DEJA PROPRE'); return; }
+    pet.poops = [];
+    anim = { kind: 'clean', until: performance.now() + 1400 };
+    say('PROPRE!'); save(); return;
+  }
+
+  if (id === 'light') {
+    pet.lightsOff = !pet.lightsOff;
+    say(pet.lightsOff ? 'NUIT' : 'JOUR');
+    if (pet.lightsOff && !isNight(new Date())) pet.happy = Math.max(0, pet.happy - 3);
+    save(); return;
+  }
+
+  if (id === 'info') { screen = 'info'; return; }
+}
+
+function feed(kind) {
+  if (asleep()) { say('IL DORT'); return; }
+  if (kind === 'meal') {
+    if (pet.fullness >= 95) { pet.happy = Math.max(0, pet.happy - 5); say('TROP PLEIN'); save(); return; }
+    pet.fullness = Math.min(100, pet.fullness + 30);
+    anim = { kind: 'meal', until: performance.now() + 1400 };
+    say('MIAM!');
+  } else {
+    pet.happy = Math.min(100, pet.happy + 15);
+    pet.fullness = Math.min(100, pet.fullness + 10);
+    anim = { kind: 'snack', until: performance.now() + 1400 };
+    say('SUCRE!');
+  }
+  screen = 'main';
+  save();
+}
+
+/* ═══════════════ Entrées ═══════════════ */
+function pressA() {
+  if (pet.dead) return;
+  if (screen === 'feedmenu') { feedSel = (feedSel + 1) % 2; return; }
+  if (screen === 'main' || screen === 'info') { sel = (sel + 1) % MENU.length; screen = 'main'; syncIcons(); return; }
+}
+function pressB() {
+  if (pet.dead) { restart(); return; }
+  if (screen === 'feedmenu') { feed(feedSel === 0 ? 'meal' : 'snack'); return; }
+  if (screen === 'info') { screen = 'reset'; return; }
+  if (screen === 'reset') { restart(); return; }
+  doAction(MENU[sel].id);
+}
+function pressC() {
+  if (pet.dead) return;
+  if (screen !== 'main') { screen = 'main'; return; }
+  if (!pet.dead && hatched()) { anim = { kind: 'love', until: performance.now() + 900 }; say('<3'); }
+}
+
+function restart() {
+  pet = freshPet((pet.gen || 1) + 1);
+  screen = 'main'; sel = 0;
+  say('UN NOUVEL OEUF', 2000);
+  save();
+}
+
+/* ═══════════════ Icônes de la coque ═══════════════ */
+const bar = document.getElementById('iconbar');
+function buildIcons() {
+  MENU.forEach((m, i) => {
+    const b = document.createElement('button');
+    b.className = 'icon'; b.type = 'button';
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-label', m.label);
+    const c = document.createElement('canvas');
+    c.width = 7; c.height = 7;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f0e6ff';
+    m.icon.forEach((row, r) => [...row].forEach((v, x) => { if (v === '#') g.fillRect(x, r, 1, 1); }));
+    const pip = document.createElement('span'); pip.className = 'pip';
+    b.append(pip, c);
+    b.addEventListener('click', () => { sel = i; screen = 'main'; syncIcons(); doAction(m.id); render(); });
+    bar.appendChild(b);
+  });
+}
+function syncIcons() {
+  [...bar.children].forEach((el, i) => el.setAttribute('aria-selected', String(i === sel)));
+}
+
+/* ═══════════════ Boucle ═══════════════ */
+let lastTick = performance.now();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function loop(t) {
+  const dt = t - lastTick;
+  lastTick = t;
+
+  step(dt * TIME_SCALE, Date.now());
+
+  if (!reduced) {
+    bounce = Math.floor(t / 400) % 2 ? 0 : -1;
+    blink = (Math.floor(t / 300) % 12 === 0) ? 1 : 0;
+  }
+  if (anim && t > anim.until) anim = null;
+  if (toast && t > toast.until) toast = null;
+  if (pet.dead && screen !== 'main') screen = 'main';
+
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ═══════════════ Persistance ═══════════════ */
+let saveTimer = 0;
+function save() {
+  pet.lastSeen = Date.now();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => Store.set(KEY, JSON.stringify(pet)), 120);
+}
+setInterval(save, 10000);
+addEventListener('visibilitychange', () => {
+  if (document.hidden) { save(); return; }
+  catchUp(); lastTick = performance.now(); render();
+});
+addEventListener('pagehide', save);
+
+document.getElementById('kA').addEventListener('click', () => { pressA(); render(); });
+document.getElementById('kB').addEventListener('click', () => { pressB(); render(); });
+document.getElementById('kC').addEventListener('click', () => { pressC(); render(); });
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowright' || k === 'a') { pressA(); render(); }
+  else if (k === 'enter' || k === ' ' || k === 'b') { e.preventDefault(); pressB(); render(); }
+  else if (k === 'escape' || k === 'c') { pressC(); render(); }
+});
+
+document.getElementById('fast').addEventListener('change', (e) => {
+  save();
+  TIME_SCALE = e.target.checked ? 120 : 1;
+});
+
+/* ═══════════════ Démarrage ═══════════════ */
+(async function init() {
+  const raw = await Store.get(KEY);
+  if (raw) { try { pet = Object.assign(freshPet(1), JSON.parse(raw)); } catch (e) {} }
+  catchUp();
+  buildIcons(); syncIcons();
+  requestAnimationFrame(loop);
+  save();
+
+  if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
+function drawReset() {
+  textCenter('TOUT', 7);
+  textCenter('EFFACER?', 13);
+  textCenter('B=OUI', 19);
+  textCenter('C=NON', 25);
+}
+
+function drawDead() {
+  textCenter('ADIEU', 1);
+  blit(BODIES.grave.art, Math.round((W - 10) / 2), 7);
+  textCenter(pet.deathCause === 'age' ? 'GRAND AGE' : 'ABANDONNE', 19);
+  textCenter('B=NOUVEAU', 25);
+}
+
